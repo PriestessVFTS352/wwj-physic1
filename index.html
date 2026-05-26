@@ -1,771 +1,571 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>水沸腾温度变化实验 - 重构版</title>
 <style>
-  * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; min-height: 100vh; display: flex; justify-content: center; align-items: center; background-color: #FAF7F2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; overflow: hidden; overscroll-behavior: none; }
-  
-.container {
-  width: 100vw;
-  height: 100vh;
-  max-width: 960px;
-  max-height: 540px;
-  position: relative;
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-  border-radius: 12px;
-  overflow: hidden;
-  touch-action: none;
-}
-
-  svg { user-select: none; -webkit-user-select: none; touch-action: none; }
-  text { pointer-events: none; }
-  .draggable { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
-  .draggable:active { cursor: grabbing; }
-  .assembled { filter: drop-shadow(0 0 6px rgba(76, 201, 240, 0.6)); }
-  .flame {
-    transform-origin: center bottom;
-    animation: flicker 0.4s infinite alternate ease-in-out;
-    transform-box: fill-box;
+  * {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
   }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #FAF7F2;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+  }
+
+  .container {
+    width: 100vw;
+    height: 100vh;
+    max-width: 960px;
+    max-height: 540px;
+    position: relative;
+    background: #FFFFFF;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    border-radius: 12px;
+    overflow: hidden;
+    margin: auto;
+    touch-action: none;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+    pointer-events: none;  /* SVG 完全无交互，只负责显示 */
+  }
+
+  /* 拖拽层样式 */
+  #drag-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+  }
+
+  .drag-proxy {
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    pointer-events: auto;
+    touch-action: none;
+    will-change: transform;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.1));
+    transition: filter 0.1s;
+  }
+
+  .drag-proxy.assembled {
+    filter: drop-shadow(0 0 12px rgba(76, 201, 240, 0.8));
+  }
+
+  .drag-proxy svg {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* 火焰动画（可选） */
   @keyframes flicker {
-    0% { transform: scale(0.95) rotate(-2deg); opacity: 0.8; }
-    100% { transform: scale(1.05) rotate(2deg); opacity: 1; }
+    0% { transform: scale(0.95) rotate(-1deg); opacity: 0.8; }
+    100% { transform: scale(1.05) rotate(1deg); opacity: 1; }
   }
-  .panel { fill: #F8F9FA; stroke: #E9ECEF; stroke-width: 1.5; }
-  .btn-hover { transition: all 0.2s ease; }
-  .btn-hover:hover { opacity: 0.8; }
+  .flame-animate {
+    animation: flicker 0.3s infinite alternate ease-in-out;
+    transform-origin: center bottom;
+  }
 
-/* ================= 遮罩组件独立样式 ================= */
-.main-wrapper { display: flex !important; align-items: flex-start !important; gap: 20px !important; }
-.side-panel { display: flex !important; flex-direction: column !important; gap: 15px !important; }
-.mask-controls-box { background-color: #FAF7F2 !important; padding: 12px 8px !important; border-radius: 10px !important; border: 1px solid #E5D5C5 !important; box-shadow: 0 4px 16px rgba(92, 74, 61, 0.08) !important; display: flex !important; flex-direction: column !important; gap: 8px !important; width: 48px !important; align-items: center !important; }
-.mask-title { font-size: 12px !important; font-weight: 600 !important; color: #5C4A3D !important; text-align: center !important; margin-bottom: 2px !important; letter-spacing: 1px !important; line-height: 1 !important; }
-.mask-controls-box .html-btn { appearance: none !important; -webkit-appearance: none !important; width: 32px !important; height: 32px !important; border: none !important; border-radius: 6px !important; cursor: pointer !important; transition: all 0.2s ease !important; display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; position: relative !important; left: auto !important; top: auto !important; right: auto !important; bottom: auto !important; }
-.mask-controls-box .html-btn:active { transform: translateY(2px) !important; }
-.mask-controls-box .btn-add { background-color: #5C4A3D !important; color: #FFFFFF !important; box-shadow: 0 2px 6px rgba(92, 74, 61, 0.2) !important; }
-.mask-controls-box .btn-add:hover { background-color: #4A3A2E !important; }
-.mask-controls-box .btn-toggle { background-color: #FFFFFF !important; color: #5C4A3D !important; border: 1px solid #5C4A3D !important; }
-.mask-controls-box .btn-toggle:hover { background-color: #F5EBE0 !important; }
-.mask-controls-box .btn-clear { background-color: #FFFFFF !important; color: #5C4A3D !important; border: 1px solid #5C4A3D !important; }
-.mask-controls-box .btn-clear:hover { background-color: #F5EBE0 !important; }
-.mask-controls-box .btn-icon { width: 16px !important; height: 16px !important; display: block !important; fill: currentColor !important; stroke: none !important; background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; pointer-events: none !important; }
-.mask-controls-box .btn-icon * { fill: currentColor !important; stroke: none !important; }
-#maskToggleBtn .icon-eye-closed { display: none !important; }
-#maskToggleBtn[data-state="hidden"] .icon-eye-open { display: none !important; }
-#maskToggleBtn[data-state="hidden"] .icon-eye-closed { display: block !important; }
-.draggable-mask { cursor: move; }
-
-/* ================= 主画布通用遮罩样式 ================= */
-.download-mask-shell { display: flex !important; align-items: flex-start !important; gap: 20px !important; }
-.download-mask-toolbar { display: flex !important; flex-direction: column !important; gap: 15px !important; }
-.download-mask-controls { background-color: #FAF7F2 !important; padding: 12px 8px !important; border-radius: 10px !important; border: 1px solid #E5D5C5 !important; box-shadow: 0 4px 16px rgba(92, 74, 61, 0.08) !important; display: flex !important; flex-direction: column !important; gap: 8px !important; width: 48px !important; align-items: center !important; }
-.download-mask-title { font-size: 12px !important; font-weight: 600 !important; color: #5C4A3D !important; text-align: center !important; margin-bottom: 2px !important; letter-spacing: 1px !important; line-height: 1 !important; }
-.download-mask-controls .html-btn { appearance: none !important; -webkit-appearance: none !important; width: 32px !important; height: 32px !important; border: none !important; border-radius: 6px !important; cursor: pointer !important; transition: all 0.2s ease !important; display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; position: relative !important; left: auto !important; top: auto !important; right: auto !important; bottom: auto !important; }
-.download-mask-controls .html-btn:active { transform: translateY(2px) !important; }
-.download-mask-controls .btn-add { background-color: #5C4A3D !important; color: #FFFFFF !important; box-shadow: 0 2px 6px rgba(92, 74, 61, 0.2) !important; }
-.download-mask-controls .btn-add:hover { background-color: #4A3A2E !important; }
-.download-mask-controls .btn-toggle,
-.download-mask-controls .btn-clear { background-color: #FFFFFF !important; color: #5C4A3D !important; border: 1px solid #5C4A3D !important; }
-.download-mask-controls .btn-toggle:hover,
-.download-mask-controls .btn-clear:hover { background-color: #F5EBE0 !important; }
-.download-mask-controls .btn-icon { width: 16px !important; height: 16px !important; display: block !important; fill: currentColor !important; stroke: none !important; background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; pointer-events: none !important; }
-.download-mask-controls .btn-icon * { fill: currentColor !important; stroke: none !important; }
-#downloadMaskToggleBtn .icon-eye-closed { display: none !important; }
-#downloadMaskToggleBtn[data-state="hidden"] .icon-eye-open { display: none !important; }
-#downloadMaskToggleBtn[data-state="hidden"] .icon-eye-closed { display: block !important; }
-[data-mask-stage-root="true"] { position: relative !important; overflow: hidden !important; }
-[data-mask-overlay="true"] { position: absolute !important; inset: 0 !important; z-index: 2147483000 !important; pointer-events: none !important; overflow: hidden !important; }
-[data-mask-overlay="true"][data-hidden="true"] { display: none !important; }
-.download-mask-block { position: absolute !important; background: #FFFFFF !important; border-radius: 8px !important; border: 1px solid #E5D5C5 !important; box-shadow: 0 6px 20px rgba(92, 74, 61, 0.16) !important; pointer-events: auto !important; cursor: move !important; user-select: none !important; touch-action: none !important; min-width: 30px !important; min-height: 30px !important; }
-.download-mask-handle { position: absolute !important; right: 0 !important; bottom: 0 !important; width: 16px !important; height: 16px !important; cursor: nwse-resize !important; background: linear-gradient(135deg, transparent 48%, #C4B5A5 48%, #C4B5A5 70%, transparent 70%) !important; border-bottom-right-radius: 8px !important; touch-action: none !important; }
-
-/* ================= 暂停交互样式 ================= */
-html.svgzhenli-paused *,
-body.svgzhenli-paused * {
-  animation-play-state: paused !important;
-}
-[data-svgzhenli-pause-hint="true"] {
-  position: fixed !important;
-  left: 50% !important;
-  bottom: 12px !important;
-  transform: translateX(-50%) !important;
-  z-index: 2147483200 !important;
-  padding: 4px 10px !important;
-  border-radius: 999px !important;
-  border: 1px solid rgba(229, 213, 197, 0.9) !important;
-  background: rgba(250, 247, 242, 0.82) !important;
-  color: rgba(92, 74, 61, 0.78) !important;
-  font: 500 11px/1.2 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif !important;
-  letter-spacing: 0.02em !important;
-  box-shadow: 0 10px 30px rgba(92, 74, 61, 0.1) !important;
-  pointer-events: none !important;
-  user-select: none !important;
-  backdrop-filter: blur(6px) !important;
-  -webkit-backdrop-filter: blur(6px) !important;
-}
-[data-svgzhenli-pause-floating-shell="true"] {
-  position: fixed !important;
-  left: 50% !important;
-  bottom: 18px !important;
-  transform: translateX(-50%) !important;
-  z-index: 2147483250 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 10px !important;
-  align-items: flex-end !important;
-  pointer-events: none !important;
-}
-[data-svgzhenli-pause-floating-shell="true"][data-svgzhenli-pause-placement="bottom-right"] {
-  left: auto !important;
-  right: 18px !important;
-  transform: none !important;
-}
-[data-svgzhenli-pause-floating-shell="true"][data-svgzhenli-pause-placement="bottom-center"] {
-  align-items: center !important;
-}
-[data-svgzhenli-pause-floating-shell="true"] [data-svgzhenli-pause-btn="true"] {
-  pointer-events: auto !important;
-  width: 32px !important;
-  height: 32px !important;
-  border-radius: 6px !important;
-  border: 1px solid rgba(229, 213, 197, 0.95) !important;
-  background: #FFFFFF !important;
-  color: #5C4A3D !important;
-  box-shadow: 0 4px 16px rgba(92, 74, 61, 0.08) !important;
-}
-[data-svgzhenli-pause-floating-shell="true"] [data-svgzhenli-pause-btn="true"]:hover {
-  background: #F5EBE0 !important;
-}
-[data-svgzhenli-pause-floating-shell="true"] .btn-icon {
-  width: 18px !important;
-  height: 18px !important;
-}
-.mask-controls-box [data-svgzhenli-pause-btn="true"],
-.download-mask-controls [data-svgzhenli-pause-btn="true"] {
-  background-color: #FFFFFF !important;
-  color: #5C4A3D !important;
-  border: 1px solid #5C4A3D !important;
-}
-.mask-controls-box [data-svgzhenli-pause-btn="true"]:hover,
-.download-mask-controls [data-svgzhenli-pause-btn="true"]:hover {
-  background-color: #F5EBE0 !important;
-}
-[data-svgzhenli-pause-btn="true"] .icon-play {
-  display: none !important;
-}
-[data-svgzhenli-pause-btn="true"][data-svgzhenli-pause-mode="paused"] .icon-pause {
-  display: none !important;
-}
-[data-svgzhenli-pause-btn="true"][data-svgzhenli-pause-mode="paused"] .icon-play {
-  display: block !important;
-}
-
-
-html, body {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  touch-action: none;
-  overscroll-behavior: none;
-}
-
-#drag-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 9999;
-  pointer-events: none;
-}
-
-.drag-proxy {
-  position: absolute;
-  width: 90px;
-  height: 90px;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  transform: translate3d(0,0,0);
-  will-change: transform;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.drag-proxy svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
+  /* 全局暂停提示 */
+  .pause-hint {
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 2000;
+    background: rgba(250,247,242,0.9);
+    backdrop-filter: blur(8px);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    color: #5C4A3D;
+    border: 1px solid #E5D5C5;
+    pointer-events: none;
+    font-weight: 500;
+  }
 </style>
 </head>
 <body>
-  <div class="container"><div id="drag-overlay"></div>
-    <svg viewBox="0 0 960 540" id="mainSVG" width="100%" height="100%">
-      <defs>
-        <linearGradient id="glass-shine" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1"></stop>
-          <stop offset="20%" stop-color="#ffffff" stop-opacity="0.8"></stop>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"></stop>
-        </linearGradient>
-        <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15"></feDropShadow>
-        </filter>
-        <radialGradient id="bulb-grad" cx="30%" cy="30%" r="70%">
-          <stop offset="0%" stop-color="#FF9999"></stop>
-          <stop offset="30%" stop-color="#E63946"></stop>
-          <stop offset="100%" stop-color="#8B0000"></stop>
-        </radialGradient>
-        <linearGradient id="thermo-grad" x1="0" y1="0" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#C1121F"></stop>
-          <stop offset="50%" stop-color="#E63946"></stop>
-          <stop offset="100%" stop-color="#780000"></stop>
-        </linearGradient>
-        <linearGradient id="water-grad" x1="0" y1="0" x2="0" y2="100%">
-          <stop offset="0%" stop-color="#90E0EF" stop-opacity="0.6"></stop>
-          <stop offset="100%" stop-color="#00B4D8" stop-opacity="0.3"></stop>
-        </linearGradient>
-      </defs>
+<div class="container">
+  <!-- SVG 背景层：只负责静态画面、温度计、气泡、面板等 -->
+  <svg viewBox="0 0 960 540" id="mainSVG">
+    <defs>
+      <linearGradient id="glass-shine" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1"/>
+        <stop offset="20%" stop-color="#ffffff" stop-opacity="0.8"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+      </filter>
+      <radialGradient id="bulb-grad" cx="30%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#FF9999"/>
+        <stop offset="30%" stop-color="#E63946"/>
+        <stop offset="100%" stop-color="#8B0000"/>
+      </radialGradient>
+      <linearGradient id="thermo-grad" x1="0" y1="0" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#C1121F"/>
+        <stop offset="50%" stop-color="#E63946"/>
+        <stop offset="100%" stop-color="#780000"/>
+      </linearGradient>
+    </defs>
 
-      <rect x="0" y="0" width="660" height="540" fill="#FFFFFF"></rect>
-      <rect x="660" y="0" width="300" height="540" fill="#FCFDFD"></rect>
-      <line x1="660" y1="0" x2="660" y2="540" stroke="#E9ECEF" stroke-width="2"></line>
+    <!-- 背景 -->
+    <rect x="0" y="0" width="660" height="540" fill="#FFFFFF"/>
+    <rect x="660" y="0" width="300" height="540" fill="#FCFDFD"/>
+    <line x1="660" y1="0" x2="660" y2="540" stroke="#E9ECEF" stroke-width="2"/>
 
-      <g id="stand">
-        <rect x="180" y="430" width="160" height="15" rx="4" fill="#343A40"></rect>
-        <rect x="200" y="80" width="12" height="350" fill="#ADB5BD" rx="4"></rect>
-        <rect x="210" y="343" width="130" height="8" fill="#6C757D" rx="2"></rect>
-        <rect x="210" y="105" width="140" height="10" fill="#6C757D" rx="3"></rect>
-        <rect x="325" y="115" width="10" height="15" fill="#495057" rx="2"></rect>
-        <text x="210" y="475" font-size="13" fill="#ADB5BD" font-weight="bold">铁架台 (吸附基准)</text>
+    <!-- 铁架台 -->
+    <g id="stand">
+      <rect x="180" y="430" width="160" height="15" rx="4" fill="#343A40"/>
+      <rect x="200" y="80" width="12" height="350" fill="#ADB5BD" rx="4"/>
+      <rect x="210" y="343" width="130" height="8" fill="#6C757D" rx="2"/>
+      <rect x="210" y="105" width="140" height="10" fill="#6C757D" rx="3"/>
+      <rect x="325" y="115" width="10" height="15" fill="#495057" rx="2"/>
+      <text x="210" y="475" font-size="13" fill="#ADB5BD" font-weight="bold">铁架台 (吸附基准)</text>
+    </g>
+
+    <!-- 辅助吸附提示圈（半透明目标位） -->
+    <g opacity="0.25">
+      <circle cx="330" cy="220" r="25" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="255" r="30" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="300" r="35" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="345" r="20" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="400" r="25" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+    </g>
+
+    <!-- 右侧说明面板 -->
+    <text x="680" y="40" font-size="18" font-weight="bold" fill="#212529">水沸腾温度变化实验</text>
+    <text x="680" y="65" font-size="12" fill="#6C757D">1. 拖拽左侧器材至虚线圆圈处即可组装。</text>
+    <text x="680" y="85" font-size="12" fill="#6C757D">2. 组装完毕即自动加热，观察水温与气泡。</text>
+    <text x="680" y="105" font-size="12" fill="#6C757D">3. 移开酒精灯可观察降温过程。</text>
+
+    <!-- 温度显示面板 -->
+    <rect x="680" y="130" width="150" height="85" rx="8" fill="#F8F9FA" stroke="#E9ECEF" stroke-width="1.5"/>
+    <text x="695" y="155" font-size="12" fill="#6C757D">当前温度：</text>
+    <text x="695" y="182" font-size="24" font-weight="bold" fill="#E63946" id="text-temp">20.0 ℃</text>
+    <text x="695" y="202" font-size="12" font-weight="bold" fill="#343A40" id="text-status">未全组装</text>
+
+    <!-- 计时器面板 -->
+    <rect x="680" y="230" width="150" height="120" rx="8" fill="#F8F9FA" stroke="#E9ECEF" stroke-width="1.5"/>
+    <text x="695" y="255" font-size="12" fill="#6C757D">实验秒表：</text>
+    <g transform="translate(755, 305)">
+      <circle cx="0" cy="0" r="34" fill="#343A40" filter="url(#shadow)"/>
+      <circle cx="0" cy="0" r="29" fill="#FFFFFF"/>
+      <text x="0" y="-10" font-size="9" fill="#E63946" font-weight="bold" text-anchor="middle">TIMER</text>
+      <text x="0" y="8" font-size="15" font-family="monospace" font-weight="bold" text-anchor="middle" fill="#212529" id="text-sw-time">00:00.0</text>
+      <g id="btn-sw-toggle" style="cursor: pointer;" transform="translate(0, -34)">
+        <rect x="-10" y="-8" width="20" height="10" rx="3" fill="#E63946"></rect>
       </g>
-
-      <text x="680" y="40" font-size="18" font-weight="bold" fill="#212529">水沸腾温度变化实验</text>
-      <text x="680" y="65" font-size="12" fill="#6C757D">1. 拖拽左侧器材至铁架台进行组装。</text>
-      <text x="680" y="85" font-size="12" fill="#6C757D">2. 组装完毕即自动加热，观察水温与气泡。</text>
-      <text x="680" y="105" font-size="12" fill="#6C757D">3. 随时移开酒精灯观察降温过程。</text>
-
-      <rect x="680" y="130" width="150" height="85" rx="8" class="panel"></rect>
-      <text x="695" y="155" font-size="12" fill="#6C757D">当前温度：</text>
-      <text x="695" y="182" font-size="24" font-weight="bold" fill="#E63946" id="text-temp">20.0 ℃</text>
-      <text x="695" y="202" font-size="12" font-weight="bold" fill="#343A40" id="text-status">未全组装</text>
-
-      <rect x="680" y="230" width="150" height="120" rx="8" class="panel"></rect>
-      <text x="695" y="255" font-size="12" fill="#6C757D">实验秒表：</text>
-      <g transform="translate(755, 305)">
-        <circle cx="0" cy="0" r="34" fill="#343A40" filter="url(#shadow)"></circle>
-        <circle cx="0" cy="0" r="29" fill="#FFFFFF"></circle>
-        <text x="0" y="-10" font-size="9" fill="#E63946" font-weight="bold" text-anchor="middle">TIMER</text>
-        <text x="0" y="8" font-size="15" font-family="monospace" font-weight="bold" text-anchor="middle" fill="#212529" id="text-sw-time">00:00.0</text>
-        <g id="btn-sw-toggle" class="btn-hover" style="cursor: pointer;" transform="translate(0, -34)">
-          <rect x="-10" y="-8" width="20" height="10" rx="3" fill="#E63946"></rect>
-        </g>
-        <g id="btn-sw-reset" class="btn-hover" style="cursor: pointer;" transform="rotate(45) translate(0, -33)">
-          <rect x="-7" y="-6" width="14" height="8" rx="2" fill="#ADB5BD"></rect>
-        </g>
+      <g id="btn-sw-reset" style="cursor: pointer;" transform="rotate(45) translate(0, -33)">
+        <rect x="-7" y="-6" width="14" height="8" rx="2" fill="#ADB5BD"></rect>
       </g>
-      <text x="755" y="365" font-size="11" fill="#ADB5BD" text-anchor="middle">红键启停 | 灰键复位</text>
+    </g>
+    <text x="755" y="365" font-size="11" fill="#ADB5BD" text-anchor="middle">红键启停 | 灰键复位</text>
 
-      <g id="btn-global-pause" class="btn-hover" style="cursor: pointer;" transform="translate(680, 380)">
-        <rect width="150" height="36" rx="8" fill="#E63946" filter="url(#shadow)"></rect>
-        <text x="75" y="23" font-size="14" fill="#FFFFFF" text-anchor="middle" font-weight="bold" id="text-global-pause">⏸ 暂停全局实验</text>
-      </g>
-      <text x="755" y="435" font-size="11" fill="#ADB5BD" text-anchor="middle">亦可使用 Space 空格键</text>
+    <!-- 全局暂停按钮 -->
+    <g id="btn-global-pause" style="cursor: pointer;" transform="translate(680, 380)">
+      <rect width="150" height="36" rx="8" fill="#E63946" filter="url(#shadow)"/>
+      <text x="75" y="23" font-size="14" fill="#FFFFFF" text-anchor="middle" font-weight="bold" id="text-global-pause">⏸ 暂停全局实验</text>
+    </g>
+    <text x="755" y="435" font-size="11" fill="#ADB5BD" text-anchor="middle">亦可使用 Space 空格键</text>
 
-      <g transform="translate(890, 310)">
-        <rect x="-15" y="-160" width="30" height="320" rx="15" fill="#FFFFFF" stroke="#343A40" stroke-width="2" filter="url(#shadow)"></rect>
-        <rect x="-15" y="-160" width="30" height="320" rx="15" fill="url(#glass-shine)" pointer-events="none"></rect>
-        <circle cx="0" cy="150" r="22" fill="url(#bulb-grad)"></circle>
-        <circle cx="-6" cy="142" r="6" fill="#FFFFFF" opacity="0.5"></circle>
-        <rect id="big-thermo-line" x="-5" y="135" width="10" height="25" rx="3" fill="url(#thermo-grad)"></rect> 
-        <path d="M-15,135 L-5,135 M-15,105 L-5,105 M-15,75 L-5,75 M-15,45 L-5,45 M-15,15 L-5,15 M-15,-15 L-5,-15 M-15,-45 L-5,-45 M-15,-75 L-5,-75 M-15,-105 L-5,-105 M-15,-135 L-5,-135" stroke="#343A40" stroke-width="1.5"></path>
-        <text x="-22" y="140" font-size="12" text-anchor="end" fill="#343A40">20</text>
-        <text x="-22" y="110" font-size="12" text-anchor="end" fill="#343A40">30</text>
-        <text x="-22" y="80" font-size="12" text-anchor="end" fill="#343A40">40</text>
-        <text x="-22" y="50" font-size="12" text-anchor="end" fill="#343A40">50</text>
-        <text x="-22" y="20" font-size="12" text-anchor="end" fill="#343A40">60</text>
-        <text x="-22" y="-10" font-size="12" text-anchor="end" fill="#343A40">70</text>
-        <text x="-22" y="-40" font-size="12" text-anchor="end" fill="#343A40">80</text>
-        <text x="-22" y="-70" font-size="12" text-anchor="end" fill="#343A40">90</text>
-        <text x="-22" y="-100" font-size="14" font-weight="bold" text-anchor="end" fill="#E63946">100</text>
-        <text x="-22" y="-130" font-size="12" text-anchor="end" fill="#343A40">110</text>
-      </g>
+    <!-- 大温度计 -->
+    <g transform="translate(890, 310)">
+      <rect x="-15" y="-160" width="30" height="320" rx="15" fill="#FFFFFF" stroke="#343A40" stroke-width="2" filter="url(#shadow)"/>
+      <rect x="-15" y="-160" width="30" height="320" rx="15" fill="url(#glass-shine)" pointer-events="none"/>
+      <circle cx="0" cy="150" r="22" fill="url(#bulb-grad)"/>
+      <circle cx="-6" cy="142" r="6" fill="#FFFFFF" opacity="0.5"/>
+      <rect id="big-thermo-line" x="-5" y="135" width="10" height="25" rx="3" fill="url(#thermo-grad)"/>
+      <path d="M-15,135 L-5,135 M-15,105 L-5,105 M-15,75 L-5,75 M-15,45 L-5,45 M-15,15 L-5,15 M-15,-15 L-5,-15 M-15,-45 L-5,-45 M-15,-75 L-5,-75 M-15,-105 L-5,-105 M-15,-135 L-5,-135" stroke="#343A40" stroke-width="1.5"/>
+      <text x="-22" y="140" font-size="12" text-anchor="end" fill="#343A40">20</text>
+      <text x="-22" y="110" font-size="12" text-anchor="end" fill="#343A40">30</text>
+      <text x="-22" y="80" font-size="12" text-anchor="end" fill="#343A40">40</text>
+      <text x="-22" y="50" font-size="12" text-anchor="end" fill="#343A40">50</text>
+      <text x="-22" y="20" font-size="12" text-anchor="end" fill="#343A40">60</text>
+      <text x="-22" y="-10" font-size="12" text-anchor="end" fill="#343A40">70</text>
+      <text x="-22" y="-40" font-size="12" text-anchor="end" fill="#343A40">80</text>
+      <text x="-22" y="-70" font-size="12" text-anchor="end" fill="#343A40">90</text>
+      <text x="-22" y="-100" font-size="14" font-weight="bold" text-anchor="end" fill="#E63946">100</text>
+      <text x="-22" y="-130" font-size="12" text-anchor="end" fill="#343A40">110</text>
+    </g>
 
-      </svg>
-  </div>
+    <!-- 气泡容器（位于烧杯目标位置） -->
+    <g id="bubbles-group" transform="translate(330, 300)"></g>
+  </svg>
 
-  <script>
-    let temp = 20;
-    let isPaused = false;
-    
-    const assembled = { lamp: false, mesh: false, beaker: false, board: false, thermometer: false };
-    
+  <!-- HTML 拖拽覆盖层 -->
+  <div id="drag-overlay"></div>
+</div>
+
+<script>
+  (function(){
+    // ---------- 1. 拖拽物体定义 (SVG图形，纯视觉) ----------
+    const dragItemsDef = {
+      lamp: `<svg viewBox="-50 -90 100 140"><path d="M0,-40 Q15,-65 0,-85 Q-15,-65 0,-40 Z" fill="#FFD700"/><path d="M0,-40 Q8,-55 0,-65 Q-8,-55 0,-40 Z" fill="#E63946"/><path d="M-25,30 L25,30 L35,-10 L15,-30 L-15,-30 L-35,-10 Z" fill="#E0F7FA" stroke="#457B9D" stroke-width="2"/></svg>`,
+      mesh: `<svg viewBox="-50 -20 100 40"><rect x="-40" y="-3" width="80" height="6" fill="#F8F9FA" stroke="#6C757D" stroke-width="2"/></svg>`,
+      beaker: `<svg viewBox="-50 -60 100 130"><rect x="-35" y="-45" width="70" height="90" rx="4" fill="#FFFFFF" opacity="0.4" stroke="#ADB5BD" stroke-width="2"/><rect x="-33" y="-15" width="66" height="58" rx="2" fill="#90E0EF" opacity="0.5"/></svg>`,
+      board: `<svg viewBox="-50 -30 100 60"><polygon points="-40,10 -20,-10 40,-10 20,10" fill="#E9ECEF" stroke="#ADB5BD" stroke-width="1.5"/></svg>`,
+      thermometer: `<svg viewBox="-20 -120 40 250"><rect x="-3" y="-95" width="6" height="175" rx="3" fill="#FFFFFF" stroke="#ADB5BD" stroke-width="1.5"/><circle cx="0" cy="80" r="6" fill="#E63946"/></svg>`
+    };
+
+    const itemIds = ['lamp', 'mesh', 'beaker', 'board', 'thermometer'];
+
+    // 目标吸附点 (SVG坐标，中心点)
     const targets = {
-      thermometer: { x: 330, y: 220 }, 
+      thermometer: { x: 330, y: 220 },
       board: { x: 330, y: 255 },
       beaker: { x: 330, y: 300 },
       mesh: { x: 330, y: 345 },
       lamp: { x: 330, y: 400 }
     };
 
-    const currentPos = {
+    // 状态源 (单例)
+    let currentPos = {
       thermometer: { x: 530, y: 80 },
       board: { x: 530, y: 160 },
       beaker: { x: 530, y: 260 },
       mesh: { x: 530, y: 350 },
       lamp: { x: 530, y: 440 }
     };
+    let assembled = {
+      lamp: false,
+      mesh: false,
+      beaker: false,
+      board: false,
+      thermometer: false
+    };
 
-    const items = ['lamp', 'mesh', 'beaker', 'board', 'thermometer'];
+    // DOM 元素
+    const overlay = document.getElementById('drag-overlay');
+    const svgElement = document.getElementById('mainSVG');
+    const proxies = {};
 
-    function updateTransforms() {
-      items.forEach(id => {
-        const el = document.getElementById(id);
-        el.setAttribute('transform', `translate(${currentPos[id].x}, ${currentPos[id].y})`);
-        if(assembled[id]) {
-          el.classList.add('assembled');
+    // 创建代理div
+    itemIds.forEach(id => {
+      const div = document.createElement('div');
+      div.className = 'drag-proxy';
+      div.setAttribute('data-id', id);
+      div.innerHTML = dragItemsDef[id];
+      overlay.appendChild(div);
+      proxies[id] = div;
+    });
+
+    // 坐标转换辅助函数
+    function svgToScreen(svgX, svgY) {
+      const rect = svgElement.getBoundingClientRect();
+      const containerRect = svgElement.parentElement.getBoundingClientRect();
+      const scaleX = rect.width / 960;
+      const scaleY = rect.height / 540;
+      return {
+        x: containerRect.left + (svgX / 960) * rect.width,
+        y: containerRect.top + (svgY / 540) * rect.height
+      };
+    }
+
+    function screenToSvg(clientX, clientY) {
+      const rect = svgElement.getBoundingClientRect();
+      const containerRect = svgElement.parentElement.getBoundingClientRect();
+      const scaleX = rect.width / 960;
+      const scaleY = rect.height / 540;
+      const svgX = ((clientX - containerRect.left) / rect.width) * 960;
+      const svgY = ((clientY - containerRect.top) / rect.height) * 540;
+      return { x: svgX, y: svgY };
+    }
+
+    // 渲染所有代理位置和组装高亮
+    function renderAll() {
+      itemIds.forEach(id => {
+        const pos = currentPos[id];
+        const screen = svgToScreen(pos.x, pos.y);
+        const div = proxies[id];
+        div.style.transform = `translate3d(${screen.x - 45}px, ${screen.y - 45}px, 0)`;
+        if (assembled[id]) {
+          div.classList.add('assembled');
         } else {
-          el.classList.remove('assembled');
+          div.classList.remove('assembled');
         }
       });
     }
 
-    function resetDOMOrder() {
-      const container = document.getElementById('drag-container');
-      items.forEach(id => container.appendChild(document.getElementById(id)));
-    }
-
-    updateTransforms();
-    resetDOMOrder();
-
-    const svg = document.getElementById('mainSVG');
-    let dragging = null;
-    let offset = { x: 0, y: 0 };
-    let cachedInverse = null;
-
-    // 缓存坐标转换矩阵，避免每帧重复计算
-    function refreshInverseMatrix() {
-      const ctm = svg.getScreenCTM();
-      if (ctm) cachedInverse = ctm.inverse();
-    }
-
-    // 屏幕坐标 → SVG坐标
-    function screenToSVG(clientX, clientY) {
-      if (!cachedInverse) refreshInverseMatrix();
-      if (!cachedInverse) return { x: clientX, y: clientY };
-      let pt = svg.createSVGPoint();
-      pt.x = clientX;
-      pt.y = clientY;
-      pt = pt.matrixTransform(cachedInverse);
-      return { x: pt.x, y: pt.y };
-    }
-
-    // Pointer Events 统一处理鼠标和触摸
-    svg.addEventListener('pointerdown', function(e) {
-      const target = e.target.closest('.draggable');
-      if (!target) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      // 捕获指针，防止手指滑出元素后丢失事件
-      if (target.setPointerCapture) {
-        target.setPointerCapture(e.pointerId);
+    // 吸附判定
+    function trySnap(id) {
+      const target = targets[id];
+      const current = currentPos[id];
+      const dx = current.x - target.x;
+      const dy = current.y - target.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 45) {
+        currentPos[id].x = target.x;
+        currentPos[id].y = target.y;
+        assembled[id] = true;
+      } else {
+        assembled[id] = false;
       }
+      renderAll();
+    }
 
-      // 刷新矩阵缓存
-      refreshInverseMatrix();
+    // ---------- 2. 拖拽交互 (纯HTML overlay) ----------
+    let draggingId = null;
+    let dragOffset = { x: 0, y: 0 };
 
-      dragging = target.id;
-      target.parentNode.appendChild(target);
-
-      const svgPt = screenToSVG(e.clientX, e.clientY);
-      offset.x = svgPt.x - currentPos[dragging].x;
-      offset.y = svgPt.y - currentPos[dragging].y;
-      assembled[dragging] = false;
-      updateTransforms();
-    }, { passive: false });
-
-    svg.addEventListener('pointermove', function(e) {
-      if (!dragging) return;
+    function onPointerDown(e) {
+      const div = e.currentTarget;
+      draggingId = div.getAttribute('data-id');
+      if (!draggingId) return;
+      div.setPointerCapture(e.pointerId);
+      const svgPos = screenToSvg(e.clientX, e.clientY);
+      const cur = currentPos[draggingId];
+      dragOffset.x = svgPos.x - cur.x;
+      dragOffset.y = svgPos.y - cur.y;
+      // 拖拽时临时取消组装状态
+      assembled[draggingId] = false;
+      renderAll();
       e.preventDefault();
+    }
 
-      const svgPt = screenToSVG(e.clientX, e.clientY);
-      currentPos[dragging].x = svgPt.x - offset.x;
-      currentPos[dragging].y = svgPt.y - offset.y;
-      updateTransforms();
-    }, { passive: false });
-
-    svg.addEventListener('pointerup', function(e) {
-      if (!dragging) return;
+    function onPointerMove(e) {
+      if (!draggingId) return;
+      const svgPos = screenToSvg(e.clientX, e.clientY);
+      currentPos[draggingId].x = svgPos.x - dragOffset.x;
+      currentPos[draggingId].y = svgPos.y - dragOffset.y;
+      renderAll();
       e.preventDefault();
+    }
 
-      const tx = targets[dragging].x;
-      const ty = targets[dragging].y;
-      const dx = currentPos[dragging].x - tx;
-      const dy = currentPos[dragging].y - ty;
-      if (Math.sqrt(dx * dx + dy * dy) < 45) {
-        currentPos[dragging].x = tx;
-        currentPos[dragging].y = ty;
-        assembled[dragging] = true;
-      }
-      updateTransforms();
-      resetDOMOrder();
-      dragging = null;
-      cachedInverse = null;
-    }, { passive: false });
+    function onPointerUp(e) {
+      if (!draggingId) return;
+      trySnap(draggingId);
+      draggingId = null;
+      e.preventDefault();
+    }
 
-    svg.addEventListener('pointercancel', function(e) {
-      if (!dragging) return;
-      updateTransforms();
-      resetDOMOrder();
-      dragging = null;
-      cachedInverse = null;
+    // 绑定事件
+    Object.values(proxies).forEach(div => {
+      div.addEventListener('pointerdown', onPointerDown);
     });
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
-    // 禁止整个页面的默认触摸行为（防止下拉刷新、页面滚动等）
-    document.addEventListener('touchmove', function(e) {
-      if (dragging) e.preventDefault();
-    }, { passive: false });
+    // 窗口尺寸改变时重新计算位置
+    window.addEventListener('resize', () => renderAll());
+    renderAll();
 
-    // 窗口大小变化时清除矩阵缓存
-    window.addEventListener('resize', function() {
-      cachedInverse = null;
-    });
-
+    // ---------- 3. 实验核心逻辑 (温度、气泡、加热、计时器、暂停) ----------
+    let temp = 20.0;
+    let isPaused = false;
     let swTime = 0;
     let swRunning = false;
-    
+    let lastFrameTime = 0;
+    let lastRealTime = performance.now();
+
+    // DOM 元素引用
+    const tempText = document.getElementById('text-temp');
+    const statusText = document.getElementById('text-status');
+    const swText = document.getElementById('text-sw-time');
     const btnToggle = document.getElementById('btn-sw-toggle');
     const btnReset = document.getElementById('btn-sw-reset');
-    const swText = document.getElementById('text-sw-time');
+    const globalPauseBtn = document.getElementById('btn-global-pause');
+    const globalPauseText = document.getElementById('text-global-pause');
+    const thermoLine = document.getElementById('big-thermo-line');
+    const bubblesGroup = document.getElementById('bubbles-group');
 
+    // 气泡系统
+    const MAX_BUBBLES = 30;
+    let bubbles = [];
+    let bubbleCircles = [];
+
+    for (let i = 0; i < MAX_BUBBLES; i++) {
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('fill', '#FFFFFF');
+      circle.setAttribute('stroke', '#90E0EF');
+      circle.setAttribute('stroke-width', '1');
+      circle.setAttribute('opacity', '0');
+      bubblesGroup.appendChild(circle);
+      bubbleCircles.push(circle);
+      bubbles.push({ active: false, x: 0, y: 0, r: 0, vy: 0, life: 0 });
+    }
+
+    function spawnBubble(isBoiling) {
+      for (let i = 0; i < MAX_BUBBLES; i++) {
+        if (!bubbles[i].active) {
+          const b = bubbles[i];
+          b.active = true;
+          b.x = (Math.random() - 0.5) * 50;   // 烧杯宽度范围 -25~25
+          b.y = 40 + Math.random() * 20;
+          b.r = isBoiling ? 2 + Math.random() * 6 : 1 + Math.random() * 3;
+          b.vy = isBoiling ? 0.8 + Math.random() * 1.2 : 0.5 + Math.random() * 0.8;
+          b.life = 1.0;
+          break;
+        }
+      }
+    }
+
+    function updateBubbles(dt, isHeatingNow, tempNow) {
+      // 根据温度和加热状态产生气泡
+      if (!isPaused && isHeatingNow) {
+        if (tempNow >= 100) {
+          if (Math.random() < 0.5 * dt) spawnBubble(true);
+        } else if (tempNow > 80) {
+          if (Math.random() < 0.2 * dt) spawnBubble(false);
+        }
+      }
+      for (let i = 0; i < MAX_BUBBLES; i++) {
+        const b = bubbles[i];
+        if (b.active) {
+          b.y -= b.vy * dt * 30;
+          b.r += (b.r < 8 ? 0.05 : 0);
+          if (b.y < -20 || b.r <= 0) {
+            b.active = false;
+            bubbleCircles[i].setAttribute('opacity', '0');
+          } else {
+            bubbleCircles[i].setAttribute('cx', b.x);
+            bubbleCircles[i].setAttribute('cy', b.y);
+            bubbleCircles[i].setAttribute('r', b.r);
+            bubbleCircles[i].setAttribute('opacity', Math.min(0.7, b.life));
+          }
+        }
+      }
+    }
+
+    // 更新温度计液柱
+    function updateThermometer(tempVal) {
+      if (!thermoLine) return;
+      let yBase = 135;
+      let maxTemp = 110;
+      let minTemp = 0;
+      let clamped = Math.min(maxTemp, Math.max(minTemp, tempVal));
+      let height = (clamped / maxTemp) * 280; // 0~110对应高度0~280
+      let yPos = yBase + (280 - height);
+      thermoLine.setAttribute('y', yPos);
+      thermoLine.setAttribute('height', height);
+    }
+
+    // 计时器显示
+    function updateStopwatchDisplay() {
+      let totalSec = swTime / 1000;
+      let m = Math.floor(totalSec / 60);
+      let s = Math.floor(totalSec % 60);
+      let ms = Math.floor((swTime % 1000) / 100);
+      swText.textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}.${ms}`;
+    }
+
+    // 加热判定
+    function isHeating() {
+      return assembled.lamp && assembled.mesh && assembled.beaker && assembled.thermometer;
+    }
+
+    // 全局暂停切换
+    function toggleGlobalPause() {
+      isPaused = !isPaused;
+      if (isPaused) {
+        globalPauseText.textContent = "▶ 恢复实验画面";
+        globalPauseBtn.querySelector('rect').setAttribute('fill', '#2A9D8F');
+      } else {
+        globalPauseText.textContent = "⏸ 暂停全局实验";
+        globalPauseBtn.querySelector('rect').setAttribute('fill', '#E63946');
+      }
+    }
+
+    // 按钮事件
     btnToggle.addEventListener('click', () => {
       swRunning = !swRunning;
       btnToggle.querySelector('rect').setAttribute('fill', swRunning ? '#C1121F' : '#E63946');
     });
-
     btnReset.addEventListener('click', () => {
       swRunning = false;
       swTime = 0;
       btnToggle.querySelector('rect').setAttribute('fill', '#E63946');
       updateStopwatchDisplay();
     });
-
-    function updateStopwatchDisplay() {
-      let totalMs = Math.floor(swTime);
-      let m = Math.floor(totalMs / 60000);
-      let s = Math.floor((totalMs % 60000) / 1000);
-      let ms = Math.floor((totalMs % 1000) / 100);
-      swText.textContent = (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + '.' + ms;
-    }
-
-    const btnGlobal = document.getElementById('btn-global-pause');
-    const textGlobal = document.getElementById('text-global-pause');
-    const rectGlobal = btnGlobal.querySelector('rect');
-
-    function toggleGlobalPause() {
-      isPaused = !isPaused;
-      if (isPaused) {
-        textGlobal.textContent = "▶ 恢复实验画面";
-        rectGlobal.setAttribute('fill', '#2A9D8F');
-      } else {
-        textGlobal.textContent = "⏸ 暂停全局实验";
-        rectGlobal.setAttribute('fill', '#E63946');
-      }
-    }
-
-    btnGlobal.addEventListener('click', toggleGlobalPause);
-    window.addEventListener('keydown', e => {
-      if(e.code === 'Space') {
-        toggleGlobalPause();
+    globalPauseBtn.addEventListener('click', toggleGlobalPause);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
         e.preventDefault();
+        toggleGlobalPause();
       }
     });
 
-    const maxBubbles = 20;
-    let bubbleData = Array(maxBubbles).fill(null).map(() => ({ active: false }));
-    const bg = document.getElementById('bubbles-group');
-    const bubbleElements = [];
-    
-    for(let i=0; i<maxBubbles; i++) {
-      let c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      c.setAttribute('fill', 'none');
-      c.setAttribute('stroke', '#FFFFFF');
-      c.setAttribute('stroke-width', '1.5');
-      c.setAttribute('opacity', '0');
-      bg.appendChild(c);
-      bubbleElements.push(c);
-    }
+    // 动画循环 (驱动温度、气泡、计时器)
+    let lastUpdateTime = performance.now();
 
-    function spawnBubble(type) {
-      let idx = bubbleData.findIndex(b => !b.active);
-      if(idx !== -1) {
-        bubbleData[idx] = {
-          active: true,
-          type: type,
-          x: -25 + Math.random() * 50,
-          y: 35 + Math.random() * 5,
-          r: type === 'pre' ? 4 + Math.random() * 2 : 1.5 + Math.random(),
-          speed: 1 + Math.random() * 0.5,
-          phase: Math.random() * Math.PI * 2
-        };
+    function animate(now) {
+      requestAnimationFrame(animate);
+      let dt = Math.min(0.05, (now - lastUpdateTime) / 1000);
+      if (dt <= 0) {
+        lastUpdateTime = now;
+        return;
       }
-    }
+      lastUpdateTime = now;
 
-    function renderBubbles() {
-      if (temp > 80 && temp < 100 && Math.random() < 0.2) spawnBubble('pre');
-      if (temp >= 100 && Math.random() < 0.5) spawnBubble('boil');
-
-      bubbleData.forEach((b, i) => {
-        let el = bubbleElements[i];
-        if (b.active) {
-          b.y -= b.speed;
-          if (b.type === 'pre') b.r = Math.max(0, b.r - 0.04);
-          else b.r = Math.min(8, b.r + 0.1);
-          
-          let displayX = b.x + Math.sin(b.y * 0.1 + b.phase) * 1.5; 
-          
-          if (b.y < -15 || b.r <= 0) b.active = false;
-          
-          if (b.active) {
-            el.setAttribute('cx', displayX);
-            el.setAttribute('cy', b.y);
-            el.setAttribute('r', b.r);
-            el.setAttribute('opacity', '0.8');
-          } else {
-            el.setAttribute('opacity', '0');
-          }
-        }
-      });
-    }
-
-    function renderThermometers() {
-      const sLine = document.getElementById('thermo-line');
-      sLine.setAttribute('y', 80 - temp * 1.5);
-      sLine.setAttribute('height', temp * 1.5);
-
-      const bLine = document.getElementById('big-thermo-line');
-      bLine.setAttribute('y', 195 - temp * 3);
-      bLine.setAttribute('height', temp * 3 - 45);
-    }
-
-    let lastTime = 0;
-    let realLastTime = performance.now();
-
-    function update(time) {
-      requestAnimationFrame(update);
-      
-      let realDt = time - realLastTime;
-      realLastTime = time;
-
+      // 计时器更新 (不受暂停影响？一般物理实验暂停时计时器应暂停，更合理)
       if (!isPaused && swRunning) {
-        swTime += realDt;
+        swTime += dt * 1000;
         updateStopwatchDisplay();
       }
 
-      if(isPaused) return;
-      if(time - lastTime < 30) return;
-      lastTime = time;
+      // 温度变化 (受暂停影响)
+      if (!isPaused) {
+        const heating = isHeating();
+        if (heating) {
+          if (temp < 100) temp += 0.08 * dt * 2;  // 升温速度
+          if (temp > 100) temp = 100;
+        } else {
+          if (temp > 20) temp -= 0.06 * dt * 2;
+          if (temp < 20) temp = 20;
+        }
+        tempText.textContent = temp.toFixed(1) + " ℃";
+        updateThermometer(temp);
 
-      let isHeating = assembled.lamp && assembled.mesh && assembled.beaker && assembled.thermometer;
-      
-      if (isHeating) {
-        if (temp < 100) temp += 0.05;
-        if (temp >= 100) temp = 100;
-      } else {
-        if (temp > 20) temp -= 0.04;
-        if (temp <= 20) temp = 20;
+        // 更新状态文字
+        let status = "";
+        let color = "#343A40";
+        if (isHeating()) {
+          if (temp < 100) { status = "持续加热升温中..."; color = "#E63946"; }
+          else { status = "剧烈沸腾！(恒温)"; color = "#E63946"; }
+        } else {
+          if (temp > 20) status = "撤走热源冷却中...";
+          else status = "已组装，待加热";
+          color = "#457B9D";
+        }
+        statusText.textContent = status;
+        statusText.setAttribute('fill', color);
       }
 
-      renderThermometers();
-      renderBubbles();
-
-      document.getElementById('text-temp').textContent = temp.toFixed(1) + ' ℃';
-      
-      let status = "未全组装 (常温)";
-      let color = "#6C757D";
-      if (isHeating) {
-        if (temp < 100) { status = "持续加热升温中..."; color = "#E63946"; }
-        else { status = "剧烈沸腾！(恒温)"; color = "#E63946"; }
-      } else {
-        if(temp > 20) { 
-           status = assembled.lamp ? "未全组装 (降温)" : "撤走热源冷却中..."; 
-           color = "#457B9D"; 
-        }
-        else if (assembled.mesh && assembled.beaker && assembled.thermometer) {
-           status = "已组装，待加热";
-           color = "#343A40";
-        }
+      // 气泡更新 (dt传入，受暂停影响)
+      if (!isPaused) {
+        updateBubbles(dt, isHeating(), temp);
       }
-      const statusEl = document.getElementById('text-status');
-      statusEl.textContent = status;
-      statusEl.setAttribute('fill', color);
     }
 
-    requestAnimationFrame(update);
-  </script>
-
-
-<script>
-const overlay = document.getElementById('drag-overlay');
-const svg = document.getElementById('mainSVG');
-
-const dragItems = {
-  lamp: `
-  <svg viewBox="-50 -90 100 140">
-    <path d="M0,-40 Q15,-65 0,-85 Q-15,-65 0,-40 Z" fill="#FFD700"/>
-    <path d="M0,-40 Q8,-55 0,-65 Q-8,-55 0,-40 Z" fill="#E63946"/>
-    <path d="M-25,30 L25,30 L35,-10 L15,-30 L-15,-30 L-35,-10 Z" fill="#E0F7FA" stroke="#457B9D" stroke-width="2"/>
-  </svg>`,
-  mesh: `
-  <svg viewBox="-50 -20 100 40">
-    <rect x="-40" y="-3" width="80" height="6" fill="#F8F9FA" stroke="#6C757D" stroke-width="2"/>
-  </svg>`,
-  beaker: `
-  <svg viewBox="-50 -60 100 130">
-    <rect x="-35" y="-45" width="70" height="90" rx="4" fill="#FFFFFF" opacity="0.4" stroke="#ADB5BD" stroke-width="2"/>
-    <rect x="-33" y="-15" width="66" height="58" rx="2" fill="#90E0EF"/>
-  </svg>`,
-  board: `
-  <svg viewBox="-50 -30 100 60">
-    <polygon points="-40,10 -20,-10 40,-10 20,10" fill="#E9ECEF" stroke="#ADB5BD"/>
-  </svg>`,
-  thermometer: `
-  <svg viewBox="-20 -120 40 250">
-    <rect x="-3" y="-95" width="6" height="175" rx="3" fill="#FFFFFF" stroke="#ADB5BD"/>
-    <circle cx="0" cy="80" r="6" fill="#E63946"/>
-  </svg>`
-};
-
-const currentPos = {
-  thermometer: { x: 530, y: 80 },
-  board: { x: 530, y: 160 },
-  beaker: { x: 530, y: 260 },
-  mesh: { x: 530, y: 350 },
-  lamp: { x: 530, y: 440 }
-};
-
-const targets = {
-  thermometer: { x: 330, y: 220 },
-  board: { x: 330, y: 255 },
-  beaker: { x: 330, y: 300 },
-  mesh: { x: 330, y: 345 },
-  lamp: { x: 330, y: 400 }
-};
-
-const assembled = { lamp:false, mesh:false, beaker:false, board:false, thermometer:false };
-
-const proxies = {};
-
-function svgToScreen(x, y) {
-  const rect = svg.getBoundingClientRect();
-
-  return {
-    x: rect.left + (x / 960) * rect.width,
-    y: rect.top + (y / 540) * rect.height
-  };
-}
-
-function screenToSvg(x, y) {
-  const rect = svg.getBoundingClientRect();
-
-  return {
-    x: ((x - rect.left) / rect.width) * 960,
-    y: ((y - rect.top) / rect.height) * 540
-  };
-}
-
-Object.keys(dragItems).forEach(id => {
-  const div = document.createElement('div');
-  div.className = 'drag-proxy';
-  div.dataset.id = id;
-  div.innerHTML = dragItems[id];
-
-  overlay.appendChild(div);
-  proxies[id] = div;
-});
-
-function renderAll() {
-  Object.keys(proxies).forEach(id => {
-    const p = proxies[id];
-    const screen = svgToScreen(currentPos[id].x, currentPos[id].y);
-
-    p.style.transform =
-      `translate3d(${screen.x - 45}px, ${screen.y - 45}px,0)`;
-
-    p.style.filter = assembled[id]
-      ? 'drop-shadow(0 0 8px rgba(76,201,240,0.8))'
-      : 'none';
-  });
-}
-
-renderAll();
-
-let dragging = null;
-let offsetX = 0;
-let offsetY = 0;
-
-function startDrag(e) {
-  const el = e.currentTarget;
-  dragging = el.dataset.id;
-
-  const svgPos = screenToSvg(e.clientX, e.clientY);
-
-  offsetX = svgPos.x - currentPos[dragging].x;
-  offsetY = svgPos.y - currentPos[dragging].y;
-
-  assembled[dragging] = false;
-
-  el.setPointerCapture(e.pointerId);
-
-  e.preventDefault();
-}
-
-function moveDrag(e) {
-  if (!dragging) return;
-
-  const svgPos = screenToSvg(e.clientX, e.clientY);
-
-  currentPos[dragging].x = svgPos.x - offsetX;
-  currentPos[dragging].y = svgPos.y - offsetY;
-
-  renderAll();
-
-  e.preventDefault();
-}
-
-function endDrag() {
-  if (!dragging) return;
-
-  const tx = targets[dragging].x;
-  const ty = targets[dragging].y;
-
-  const dx = currentPos[dragging].x - tx;
-  const dy = currentPos[dragging].y - ty;
-
-  if (Math.sqrt(dx*dx + dy*dy) < 120) {
-    currentPos[dragging].x = tx;
-    currentPos[dragging].y = ty;
-    assembled[dragging] = true;
-  }
-
-  renderAll();
-
-  dragging = null;
-}
-
-Object.values(proxies).forEach(el => {
-  el.addEventListener('pointerdown', startDrag, { passive:false });
-});
-
-window.addEventListener('pointermove', moveDrag, { passive:false });
-window.addEventListener('pointerup', endDrag, { passive:false });
-window.addEventListener('pointercancel', endDrag, { passive:false });
-
-window.addEventListener('resize', renderAll);
+    // 初始化
+    updateThermometer(20);
+    updateStopwatchDisplay();
+    requestAnimationFrame(animate);
+  })();
 </script>
-
-</body></html>
+</body>
+</html>
