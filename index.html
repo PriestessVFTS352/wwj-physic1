@@ -43,11 +43,9 @@
     height: 100%;
     display: block;
     user-select: none;
-    /* 关键修复：让 SVG 内可交互元素生效 */
     pointer-events: auto;
   }
 
-  /* 拖拽层样式 */
   #drag-overlay {
     position: absolute;
     inset: 0;
@@ -57,8 +55,8 @@
 
   .drag-proxy {
     position: absolute;
-    width: 90px;
-    height: 90px;
+    width: 60px;        /* 从 90px 缩小 */
+    height: 60px;       /* 从 90px 缩小 */
     pointer-events: auto;
     touch-action: none;
     will-change: transform;
@@ -79,7 +77,6 @@
     pointer-events: none;
   }
 
-  /* 火焰动画 */
   @keyframes flicker {
     0% { transform: scale(0.95) rotate(-1deg); opacity: 0.8; }
     100% { transform: scale(1.05) rotate(1deg); opacity: 1; }
@@ -136,23 +133,27 @@
     <rect x="660" y="0" width="300" height="540" fill="#FCFDFD"/>
     <line x1="660" y1="0" x2="660" y2="540" stroke="#E9ECEF" stroke-width="2"/>
 
-    <!-- 铁架台 -->
+    <!-- 铁架台（加粗加大） -->
     <g id="stand">
-      <rect x="180" y="430" width="160" height="15" rx="4" fill="#343A40"/>
-      <rect x="200" y="80" width="12" height="350" fill="#ADB5BD" rx="4"/>
-      <rect x="210" y="343" width="130" height="8" fill="#6C757D" rx="2"/>
-      <rect x="210" y="105" width="140" height="10" fill="#6C757D" rx="3"/>
-      <rect x="325" y="115" width="10" height="15" fill="#495057" rx="2"/>
-      <text x="210" y="475" font-size="13" fill="#ADB5BD" font-weight="bold">铁架台 (吸附基准)</text>
+      <!-- 底座加宽 -->
+      <rect x="170" y="430" width="200" height="16" rx="4" fill="#343A40"/>
+      <!-- 立柱加粗 -->
+      <rect x="195" y="80" width="20" height="350" fill="#ADB5BD" rx="6"/>
+      <!-- 下横杆（用于石棉网） -->
+      <rect x="130" y="343" width="150" height="10" fill="#6C757D" rx="2"/>
+      <!-- 上横杆（用于铁圈/温度计夹） -->
+      <rect x="130" y="105" width="150" height="12" fill="#6C757D" rx="3"/>
+      <rect x="275" y="117" width="12" height="18" fill="#495057" rx="2"/>
+      <text x="170" y="478" font-size="13" fill="#ADB5BD" font-weight="bold">铁架台 (吸附基准)</text>
     </g>
 
-    <!-- 辅助吸附提示圈 -->
+    <!-- 辅助吸附提示圈（半径缩小） -->
     <g opacity="0.25">
-      <circle cx="330" cy="220" r="25" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
-      <circle cx="330" cy="255" r="30" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
-      <circle cx="330" cy="300" r="35" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
-      <circle cx="330" cy="345" r="20" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
-      <circle cx="330" cy="400" r="25" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="220" r="20" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="255" r="24" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="300" r="28" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="345" r="16" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
+      <circle cx="330" cy="400" r="20" fill="none" stroke="#5C4A3D" stroke-dasharray="4" stroke-width="1.5"/>
     </g>
 
     <!-- 右侧说明面板 -->
@@ -197,7 +198,6 @@
       <rect x="-15" y="-160" width="30" height="320" rx="15" fill="url(#glass-shine)" pointer-events="none"/>
       <circle cx="0" cy="150" r="22" fill="url(#bulb-grad)"/>
       <circle cx="-6" cy="142" r="6" fill="#FFFFFF" opacity="0.5"/>
-      <!-- 液柱：底部固定在135，向上增长 -->
       <rect id="big-thermo-line" x="-5" y="135" width="10" height="0" rx="3" fill="url(#thermo-grad)"/>
       <path d="M-15,135 L-5,135 M-15,105 L-5,105 M-15,75 L-5,75 M-15,45 L-5,45 M-15,15 L-5,15 M-15,-15 L-5,-15 M-15,-45 L-5,-45 M-15,-75 L-5,-75 M-15,-105 L-5,-105 M-15,-135 L-5,-135" stroke="#343A40" stroke-width="1.5"/>
       <text x="-22" y="140" font-size="12" text-anchor="end" fill="#343A40">20</text>
@@ -216,7 +216,6 @@
     <g id="bubbles-group" transform="translate(330, 300)"></g>
   </svg>
 
-  <!-- HTML 拖拽覆盖层 -->
   <div id="drag-overlay"></div>
 </div>
 
@@ -233,7 +232,6 @@
 
     const itemIds = ['lamp', 'mesh', 'beaker', 'board', 'thermometer'];
 
-    // 吸附目标点 (SVG坐标)
     const targets = {
       thermometer: { x: 330, y: 220 },
       board: { x: 330, y: 255 },
@@ -242,7 +240,6 @@
       lamp: { x: 330, y: 400 }
     };
 
-    // 状态
     let currentPos = {
       thermometer: { x: 530, y: 80 },
       board: { x: 530, y: 160 },
@@ -262,7 +259,6 @@
     const svgElement = document.getElementById('mainSVG');
     const proxies = {};
 
-    // 创建拖拽代理 div
     itemIds.forEach(id => {
       const div = document.createElement('div');
       div.className = 'drag-proxy';
@@ -272,12 +268,9 @@
       proxies[id] = div;
     });
 
-    // SVG <-> 屏幕坐标转换
     function svgToScreen(svgX, svgY) {
       const rect = svgElement.getBoundingClientRect();
       const container = svgElement.parentElement.getBoundingClientRect();
-      const scaleX = rect.width / 960;
-      const scaleY = rect.height / 540;
       return {
         x: container.left + (svgX / 960) * rect.width,
         y: container.top + (svgY / 540) * rect.height
@@ -298,7 +291,8 @@
         const pos = currentPos[id];
         const screen = svgToScreen(pos.x, pos.y);
         const div = proxies[id];
-        div.style.transform = `translate3d(${screen.x - 45}px, ${screen.y - 45}px, 0)`;
+        // 代理宽高 60，偏移 30
+        div.style.transform = `translate3d(${screen.x - 30}px, ${screen.y - 30}px, 0)`;
         div.classList.toggle('assembled', assembled[id]);
       });
     }
@@ -307,7 +301,8 @@
       const target = targets[id];
       const cur = currentPos[id];
       const dist = Math.hypot(cur.x - target.x, cur.y - target.y);
-      if (dist < 45) {
+      // 吸附阈值缩小为 30
+      if (dist < 30) {
         currentPos[id].x = target.x;
         currentPos[id].y = target.y;
         assembled[id] = true;
@@ -359,7 +354,7 @@
     window.addEventListener('resize', renderAll);
     renderAll();
 
-    // ---------- 3. 实验核心逻辑 ----------
+    // ---------- 3. 实验核心逻辑（温度10倍速） ----------
     let temp = 20.0;
     let isPaused = false;
     let swTime = 0;
@@ -376,7 +371,6 @@
     const thermoLine = document.getElementById('big-thermo-line');
     const bubblesGroup = document.getElementById('bubbles-group');
 
-    // 气泡系统
     const MAX_BUBBLES = 30;
     let bubbles = [];
     let bubbleCircles = [];
@@ -398,7 +392,7 @@
           const b = bubbles[i];
           b.active = true;
           b.x = (Math.random() - 0.5) * 50;
-          b.y = 30 + Math.random() * 15;  // 烧杯底部附近
+          b.y = 30 + Math.random() * 15;
           b.r = isBoiling ? 2 + Math.random() * 6 : 1 + Math.random() * 3;
           b.vy = isBoiling ? 0.8 + Math.random() * 1.2 : 0.5 + Math.random() * 0.8;
           b.life = 1.0;
@@ -432,13 +426,12 @@
       }
     }
 
-    // 温度计液柱更新（匹配刻度：20℃→y=140，100℃→y=-100）
     function updateThermometer(tempVal) {
       if (!thermoLine) return;
       const y20 = 140, y100 = -100;
       let clamped = Math.min(100, Math.max(20, tempVal));
-      let ratio = (clamped - 20) / 80;          // 20-100℃ 对应 0-1
-      let height = ratio * (y20 - y100);        // 240
+      let ratio = (clamped - 20) / 80;
+      let height = ratio * (y20 - y100);
       let yPos = y20 - height;
       thermoLine.setAttribute('y', yPos);
       thermoLine.setAttribute('height', height);
@@ -467,7 +460,6 @@
       }
     }
 
-    // 按钮事件绑定
     btnToggle.addEventListener('click', () => {
       swRunning = !swRunning;
       btnToggle.querySelector('rect').setAttribute('fill', swRunning ? '#C1121F' : '#E63946');
@@ -486,7 +478,6 @@
       }
     });
 
-    // 动画循环
     let lastFrame = performance.now();
 
     function animate(now) {
@@ -495,20 +486,20 @@
       if (dt <= 0) return;
       lastFrame = now;
 
-      // 计时器
+      // 计时器（正常速度）
       if (!isPaused && swRunning) {
         swTime += dt * 1000;
         updateStopwatchDisplay();
       }
 
-      // 温度变化
+      // 温度变化（10倍速）
       if (!isPaused) {
         const heating = isHeating();
         if (heating) {
-          if (temp < 100) temp += 0.08 * dt * 2;
+          if (temp < 100) temp += 0.8 * dt * 2;   // 原 0.08 → 0.8
           if (temp > 100) temp = 100;
         } else {
-          if (temp > 20) temp -= 0.06 * dt * 2;
+          if (temp > 20) temp -= 0.6 * dt * 2;   // 原 0.06 → 0.6
           if (temp < 20) temp = 20;
         }
         tempText.textContent = temp.toFixed(1) + " ℃";
@@ -528,13 +519,11 @@
         statusText.setAttribute('fill', color);
       }
 
-      // 气泡
       if (!isPaused) {
         updateBubbles(dt, isHeating(), temp);
       }
     }
 
-    // 初始化
     updateThermometer(20);
     updateStopwatchDisplay();
     requestAnimationFrame(animate);
